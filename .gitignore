@@ -32,6 +32,10 @@ MANIFEST
 #  before PyInstaller builds the exe, so as to inject date/other infos into it.
 *.manifest
 *.spec
+# Ausnahme: die Build-Spezifikation von CV-Analyzer wird gebraucht.
+!packaging/*.spec
+# PyInstaller: erzeugtes Icon und Zwischenergebnisse
+packaging/.build/
 
 # Installer logs
 pip-log.txt
