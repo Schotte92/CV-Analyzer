@@ -64,6 +64,16 @@ if (-not $SkipInstall) {
     python -m pip install --quiet pyinstaller pillow
 }
 
+# Everything the spec needs must be importable before PyInstaller starts.
+# Without pygmo the spec aborts with a clear message; without pefile it would
+# silently ship no conda DLLs at all.
+Write-Host "== 3b/4  Checking the build environment ==" -ForegroundColor Cyan
+python -c "import pygmo, pefile, pandastable, cmcrameri, PyInstaller, tkinter; print('ok: pygmo %s, PyInstaller %s' % (pygmo.__version__, PyInstaller.__version__))"
+if ($LASTEXITCODE -ne 0) {
+    Write-Host "ERROR: the environment is incomplete (see the traceback above)" -ForegroundColor Red
+    exit 1
+}
+
 Write-Host "== 4/4  Running PyInstaller ==" -ForegroundColor Cyan
 python packaging\make_icon.py
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

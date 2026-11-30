@@ -114,9 +114,23 @@ def sammle(startmodule, suchpfade, extra_muster=EXTRA_DLL_MUSTER):
     :return: (found, missing) — lists with full paths and DLL names.
     """
     suchpfade = [Path(p) for p in suchpfade]
+
+    # DLLs that conda only loads at runtime (they appear in no import table).
+    # They are start points of the walk as well: openblas.dll itself depends
+    # on libgcc_s_seh-1.dll, libwinpthread-1.dll and libquadmath-0.dll, and
+    # those are invisible unless its own import table is read.
+    zusatz = []
+    for muster in extra_muster:
+        for ordner in suchpfade:
+            if not ordner.is_dir():
+                continue
+            for treffer in sorted(ordner.glob(muster)):
+                if treffer.is_file():
+                    zusatz.append(treffer)
+
     gefunden, fehlend = [], []
     gesehen = set()
-    stapel = list(startmodule)
+    stapel = list(startmodule) + zusatz
 
     while stapel:
         aktuell = stapel.pop()
@@ -133,22 +147,27 @@ def sammle(startmodule, suchpfade, extra_muster=EXTRA_DLL_MUSTER):
             else:
                 fehlend.append(name)
 
-    # conda loads some DLLs only at runtime.
-    for muster in extra_muster:
-        for ordner in suchpfade:
-            if not ordner.is_dir():
-                continue
-            for treffer in sorted(ordner.glob(muster)):
-                if treffer.is_file() and str(treffer).lower() not in [str(g).lower() for g in gefunden]:
-                    gefunden.append(treffer)
-
     # drop duplicates, keep the order
-    gesehen = set()
+    schluessel_gesehen = set()
     ohne_doppelte = []
-    for eintrag in gefunden:
+    for eintrag in zusatz + gefunden:
         schluessel = str(eintrag).lower()
-        if schluessel not in gesehen:
-            gesehen.add(schluessel)
+        if schluessel not in schluessel_gesehen:
+            schluessel_gesehen.add(schluessel)
             ohne_doppelte.append(eintrag)
 
     return ohne_doppelte, sorted(set(fehlend))
+
+
+def pruefe_pefile():
+    """Abort the build if the import-table reader is not available.
+
+    Without pefile ``_importe()`` silently returns nothing, the build stays
+    green and the EXE dies on the first BLAS call with 0xC06D007E.
+    """
+    if pefile is None:
+        raise SystemError(
+            "pefile is missing in the build environment. Without the import "
+            "table the conda DLLs are not shipped and the EXE crashes on the "
+            "first BLAS call. Install it with:  python -m pip install pefile"
+        )

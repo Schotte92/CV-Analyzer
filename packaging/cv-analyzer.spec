@@ -41,6 +41,9 @@ BIN = ENV / "Library" / "bin"
 sys.path.insert(0, str(Path(SPECPATH).resolve()))
 import dllscan  # noqa: E402  (path set above)
 
+dllscan.pruefe_pefile()          # conda-DLLs
+
+
 BUILD = PKG / "packaging" / ".build"
 ICON = BUILD / "Icon.ico"
 
@@ -62,6 +65,12 @@ datas = [
 # Compiled modules and their DLL chain
 # ---------------------------------------------------------------------------
 pygmo_core = sorted((SP / "pygmo").glob("core*.pyd"))
+if not pygmo_core:
+    raise SystemError(
+        "pygmo not found in the build environment - the EXE would have no "
+        "peak fit. Install it into the env (conda install -c conda-forge pygmo)."
+    )
+
 
 binaries = [(str(p), "pygmo") for p in pygmo_core]
 
